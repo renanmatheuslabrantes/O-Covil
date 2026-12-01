@@ -2,8 +2,13 @@ import { postUrl } from "./post-url.js";
 
 const status = document.getElementById("post-status");
 const content = document.getElementById("post-content");
+const shareButton = document.getElementById("post-share-discord");
+const shareStatus = document.getElementById("post-share-status");
+let shareData = null;
 const postId = new URLSearchParams(window.location.search).get("id") ||
   window.location.pathname.match(/\/p\/post\/[^/]+-(\d+)\/?$/)?.[1];
+
+shareButton.addEventListener("click", sharePost);
 
 if (!postId || !/^\d+$/.test(postId)) {
   showUnavailable();
@@ -25,6 +30,11 @@ async function loadPost(id) {
     document.getElementById("post-og-description").content = post.resumo || post.titulo;
     document.getElementById("post-og-image").content = post.imagemUrl;
     document.getElementById("post-og-url").content = canonicalUrl;
+    shareData = {
+      title: post.titulo,
+      text: `Confira esta notícia no O Covil: ${canonicalUrl}`,
+      url: canonicalUrl
+    };
     window.history.replaceState(null, "", canonicalUrl);
     document.getElementById("post-title").textContent = post.titulo;
 
@@ -66,6 +76,52 @@ async function loadPost(id) {
   } catch {
     showUnavailable();
   }
+}
+
+async function sharePost() {
+  if (!shareData) return;
+  shareButton.disabled = true;
+  shareStatus.textContent = "";
+
+  try {
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share(shareData);
+        shareStatus.textContent = "Compartilhamento concluído.";
+        return;
+      } catch (error) {
+        if (error.name === "AbortError") {
+          shareStatus.textContent = "Compartilhamento cancelado.";
+          return;
+        }
+      }
+    }
+
+    await copyToClipboard(shareData.url);
+    shareStatus.textContent = "Link copiado. Cole-o na conversa do Discord para compartilhar a notícia.";
+  } catch {
+    shareStatus.textContent = "Não foi possível copiar o link. Copie o endereço desta página para compartilhar.";
+  } finally {
+    shareButton.disabled = false;
+  }
+}
+
+async function copyToClipboard(value) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+
+  const input = document.createElement("textarea");
+  input.value = value;
+  input.setAttribute("readonly", "");
+  input.style.position = "fixed";
+  input.style.opacity = "0";
+  document.body.append(input);
+  input.select();
+  const copied = document.execCommand("copy");
+  input.remove();
+  if (!copied) throw new Error("Não foi possível copiar o link.");
 }
 
 function showUnavailable() {

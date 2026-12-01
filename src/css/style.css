@@ -1125,6 +1125,43 @@ nav a:hover {
     margin: -12px 0 24px;
 }
 
+.post-share-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin: -0.5rem 0 1.5rem;
+}
+
+.post-share-button {
+    background: #5865f2;
+    border: 1px solid #7280ff;
+    border-radius: 6px;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 700;
+    padding: 0.65rem 1rem;
+}
+
+.post-share-button:hover,
+.post-share-button:focus-visible {
+    background: #4752c4;
+    outline: 2px solid #9da6ff;
+    outline-offset: 2px;
+}
+
+.post-share-button:disabled {
+    cursor: wait;
+    opacity: 0.7;
+}
+
+.post-share-status {
+    color: var(--cor-texto-secundario);
+    font-size: 0.9rem;
+    margin: 0;
+}
+
 .post-detail img {
     background-color: rgba(0, 0, 0, 0.2);
     border-radius: 6px;
