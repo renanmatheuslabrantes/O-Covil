@@ -40,6 +40,10 @@ export function renderPostPage(post, canonicalUrl) {
         <h1 id="post-title"></h1>
         <time id="post-date"></time>
         <p id="post-views" class="post-views"></p>
+        <div class="post-share-actions">
+          <button id="post-share-discord" class="post-share-button" type="button">Compartilhar no Discord</button>
+          <p id="post-share-status" class="post-share-status" role="status" aria-live="polite"></p>
+        </div>
         <img id="post-image" alt="">
         <div id="post-body" class="post-detail-content"></div>
         <aside id="post-author-signature" class="post-author-signature" hidden>
