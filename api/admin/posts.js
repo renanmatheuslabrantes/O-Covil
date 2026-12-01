@@ -16,8 +16,13 @@ export default async function handler(req, res) {
         res.setHeader("Cache-Control", "private, no-store");
         return res.status(200).json(await getDashboardData(session));
       }
-      const posts = await sql`select id, titulo, resumo, conteudo, imagem_url, criado_em, visualizacoes from posts order by criado_em desc`;
-      return res.status(200).json(posts.map((post) => ({ ...post, imagemUrl: post.imagem_url })));
+      res.setHeader("Cache-Control", "private, no-store");
+      const posts = await sql`
+        select id, titulo, resumo, conteudo, imagem_url, criado_em, visualizacoes, author_login
+        from posts
+        order by criado_em desc
+      `;
+      return res.status(200).json(posts.map(toPublicPost));
     }
 
     if (req.method === "POST") {
@@ -64,6 +69,58 @@ export default async function handler(req, res) {
         returning id, titulo, resumo, conteudo, imagem_url, criado_em, author_login
       `;
       return res.status(201).json(toPublicPost(post));
+    }
+
+    if (req.method === "PUT") {
+      const id = Number(req.query.id);
+      if (!Number.isSafeInteger(id) || id < 1) {
+        return res.status(400).json({ error: "Identificador inválido." });
+      }
+
+      const [existingPost] = await sql`
+        select id, author_login, imagem_url
+        from posts
+        where id = ${id}
+      `;
+      if (!existingPost) {
+        return res.status(404).json({ error: "Reportagem não encontrada." });
+      }
+      if (session.role !== "admin" && existingPost.author_login?.toLowerCase() !== session.email.toLowerCase()) {
+        return res.status(403).json({ error: "Você só pode editar suas próprias reportagens." });
+      }
+
+      const { titulo, resumo, conteudo, imagemUrl } = req.body || {};
+      if (!isValidText(titulo, 240)) {
+        return res.status(400).json({ error: "Informe um título válido com até 240 caracteres." });
+      }
+      if (!isValidText(resumo, 280)) {
+        return res.status(400).json({ error: "Informe uma descrição válida com até 280 caracteres." });
+      }
+
+      const preparedContent = preparePostContent(conteudo);
+      if (!preparedContent) {
+        return res.status(400).json({
+          error: "Não foi possível validar o conteúdo. Mantenha o texto em até 10.000 caracteres e remova formatação extra se ele foi colado."
+        });
+      }
+      if (imagemUrl !== undefined && !isValidImageUrl(imagemUrl)) {
+        return res.status(400).json({ error: "Não foi possível validar a imagem de capa. Selecione-a novamente em JPG, PNG ou WebP." });
+      }
+
+      const [post] = await sql`
+        update posts
+        set titulo = ${titulo.trim()},
+          resumo = ${resumo.trim()},
+          conteudo = ${preparedContent.stored},
+          imagem_url = ${imagemUrl === undefined ? existingPost.imagem_url : imagemUrl}
+        where id = ${id}
+          and (${session.role === "admin"} or lower(author_login) = lower(${session.email}))
+        returning id, titulo, resumo, conteudo, imagem_url, criado_em, author_login, visualizacoes
+      `;
+      if (!post) {
+        return res.status(404).json({ error: "Reportagem não encontrada." });
+      }
+      return res.status(200).json(toPublicPost(post));
     }
 
     if (req.method === "DELETE") {

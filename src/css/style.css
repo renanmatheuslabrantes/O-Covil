@@ -1578,6 +1578,56 @@ footer {
     opacity: 0.65;
 }
 
+.post-form-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 0.35rem;
+}
+
+.admin-form .post-form-actions button {
+    margin-top: 0;
+}
+
+.admin-form .post-cancel-edit {
+    background: transparent;
+    border: 1px solid #555;
+    border-radius: 6px;
+    color: var(--cor-texto-secundario);
+    cursor: pointer;
+    font: inherit;
+    padding: 0.7rem 1rem;
+}
+
+.admin-form .post-cancel-edit:hover,
+.admin-form .post-cancel-edit:focus-visible {
+    border-color: var(--cor-primaria);
+    color: var(--cor-primaria);
+    outline: 2px solid var(--cor-primaria);
+    outline-offset: 2px;
+}
+
+.post-current-cover {
+    align-items: center;
+    color: var(--cor-texto-secundario);
+    display: flex;
+    gap: 0.75rem;
+    font-size: 0.9rem;
+}
+
+.post-current-cover[hidden] {
+    display: none;
+}
+
+.post-current-cover img {
+    border: 1px solid #444;
+    border-radius: 6px;
+    height: 72px;
+    object-fit: cover;
+    width: 110px;
+}
+
 .admin-logout {
     border: 0;
     cursor: pointer;
@@ -1671,6 +1721,14 @@ footer {
     gap: 0.35rem;
 }
 
+.admin-list-item-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: flex-end;
+}
+
 .admin-post-views {
     color: var(--cor-texto-secundario);
     font-size: 0.9rem;
@@ -1688,6 +1746,22 @@ footer {
 .admin-remove-button:hover {
     background: #8b1e1e;
     color: white;
+}
+
+.admin-edit-button {
+    background: transparent;
+    border: 1px solid rgba(200, 155, 60, 0.55);
+    border-radius: 4px;
+    color: var(--cor-primaria);
+    cursor: pointer;
+    padding: 0.5rem 0.75rem;
+}
+
+.admin-edit-button:hover,
+.admin-edit-button:focus-visible {
+    background: rgba(200, 155, 60, 0.16);
+    outline: 2px solid var(--cor-primaria);
+    outline-offset: 2px;
 }
 
 @media (max-width: 768px) {
@@ -1709,8 +1783,13 @@ footer {
     }
 
     .admin-remove-button {
+        grid-column: auto;
+        justify-self: auto;
+    }
+
+    .admin-list-item-actions {
         grid-column: 2;
-        justify-self: start;
+        justify-content: flex-start;
     }
 }
 
