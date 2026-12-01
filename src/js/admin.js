@@ -21,6 +21,14 @@ const dashboardTopPostsPanel = document.getElementById("dashboard-top-posts-pane
 const dashboardTopPostsTitle = document.getElementById("dashboard-top-posts-title");
 const dashboardTopPostsDescription = dashboardTopPostsPanel.querySelector(".dashboard-card-heading p");
 const dashboardTopPosts = document.getElementById("dashboard-top-posts");
+const postFormTitle = document.getElementById("post-form-title");
+const postSubmitButton = document.getElementById("post-submit-button");
+const postCancelEditButton = document.getElementById("post-cancel-edit");
+const postImage = document.getElementById("post-image");
+const postImageLabel = document.getElementById("post-image-label");
+const postImageHelp = document.getElementById("post-image-help");
+const postCurrentCover = document.getElementById("post-current-cover");
+const postCurrentCoverPreview = document.getElementById("post-current-cover-preview");
 const newsList = document.getElementById("news-list");
 const recruitmentPanel = document.getElementById("recruitment-panel");
 const recruitmentList = document.getElementById("recruitment-list");
@@ -52,6 +60,7 @@ let currentSession = null;
 let currentProfile = null;
 let selectedAvatarPreviewUrl = null;
 let savedPostSelection = null;
+let editingPost = null;
 
 postEditorToolbar.addEventListener("mousedown", (event) => {
   if (event.target.closest("button")) event.preventDefault();
@@ -288,6 +297,12 @@ accountForm.addEventListener("submit", async (event) => {
 });
 
 postForm.addEventListener("input", clearPostMessage);
+postCancelEditButton.addEventListener("click", () => {
+  if (!window.confirm("Descartar as alterações desta reportagem?")) return;
+  resetPostForm();
+  clearPostMessage();
+  postTitle.focus();
+});
 postForm.addEventListener("invalid", () => {
   showPostMessage("Preencha os campos obrigatórios do post antes de publicar.", true);
 }, true);
@@ -295,39 +310,50 @@ postForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   clearPostMessage();
   const form = event.currentTarget;
-  const file = form.imagem.files[0];
+  const file = postImage.files[0];
   if (!syncPostContent()) return;
-  if (!validateImage(file, {
+  if (!editingPost && !file) {
+    showPostMessage("Selecione uma imagem de capa para a reportagem.", true);
+    return;
+  }
+  if (file && !validateImage(file, {
     maximumSizeInBytes: maximumPostImageSizeInBytes,
     onError: showPostMessage
   })) return;
-  setFormBusy(form, true, "Preparando imagem...");
+  postCancelEditButton.disabled = true;
+  setFormBusy(form, true, file ? "Preparando imagem..." : "Salvando alterações...");
 
   try {
-    const preparedImage = await preparePostImage(file);
-    setFormBusy(form, true, "Enviando imagem...");
-    const image = await uploadImage(preparedImage, "posts");
-    setFormBusy(form, true, "Publicando...");
-    await request("/api/admin/posts", {
-      method: "POST",
-      body: JSON.stringify({
-        titulo: form.titulo.value.trim(),
-        resumo: form.resumo.value.trim(),
-        conteudo: form.conteudo.value.trim(),
-        imagemUrl: image.url
-      })
-    });
-    form.reset();
-    postEditor.replaceChildren();
-    updatePostContentCount();
-    updateCharacterCount(postTitle, postTitleCount);
-    updateCharacterCount(postSummary, postSummaryCount);
-    showPostMessage("Post publicado com sucesso.");
+    let imagemUrl;
+    if (file) {
+      const preparedImage = await preparePostImage(file);
+      setFormBusy(form, true, "Enviando imagem...");
+      imagemUrl = (await uploadImage(preparedImage, "posts")).url;
+    }
+
+    const wasEditing = Boolean(editingPost);
+    setFormBusy(form, true, wasEditing ? "Salvando alterações..." : "Publicando...");
+    const postData = {
+      titulo: form.titulo.value.trim(),
+      resumo: form.resumo.value.trim(),
+      conteudo: form.conteudo.value.trim()
+    };
+    if (imagemUrl) postData.imagemUrl = imagemUrl;
+    await request(
+      wasEditing ? `/api/admin/posts?id=${encodeURIComponent(editingPost.id)}` : "/api/admin/posts",
+      {
+        method: wasEditing ? "PUT" : "POST",
+        body: JSON.stringify(postData)
+      }
+    );
+    resetPostForm();
+    showPostMessage(wasEditing ? "Reportagem atualizada com sucesso." : "Post publicado com sucesso.");
     await Promise.all([loadPosts(), loadDashboard()]);
   } catch (error) {
-    showPostMessage(error.message || "Não foi possível publicar o post.", true);
+    showPostMessage(error.message || "Não foi possível salvar a reportagem.", true);
   } finally {
-    setFormBusy(form, false, "Publicar post");
+    postCancelEditButton.disabled = false;
+    setFormBusy(form, false, editingPost ? "Salvar alterações" : "Publicar post");
   }
 });
 
@@ -672,6 +698,48 @@ async function loadPosts() {
   }
 }
 
+function startPostEdit(post) {
+  editingPost = post;
+  postFormTitle.textContent = "Editar reportagem";
+  postSubmitButton.textContent = "Salvar alterações";
+  postCancelEditButton.hidden = false;
+  postImage.required = false;
+  postImageLabel.textContent = "Trocar imagem de capa (opcional; JPG, PNG ou WebP, até 10 MB)";
+  postImageHelp.textContent = "Se não escolher outra imagem, a capa atual será mantida. Imagens acima de 1920 px no lado maior são reduzidas automaticamente para 1080p.";
+  postCurrentCoverPreview.src = post.imagemUrl;
+  postCurrentCover.hidden = !post.imagemUrl;
+  postTitle.value = post.titulo;
+  postSummary.value = post.resumo;
+  if (post.conteudoHtml) {
+    postEditor.innerHTML = post.conteudoHtml;
+  } else {
+    postEditor.textContent = post.conteudo;
+  }
+  updateCharacterCount(postTitle, postTitleCount);
+  updateCharacterCount(postSummary, postSummaryCount);
+  updatePostContentCount();
+  clearPostMessage();
+  postForm.scrollIntoView({ behavior: "smooth", block: "start" });
+  postTitle.focus({ preventScroll: true });
+}
+
+function resetPostForm() {
+  editingPost = null;
+  postForm.reset();
+  postEditor.replaceChildren();
+  postFormTitle.textContent = "Novo post";
+  postSubmitButton.textContent = "Publicar post";
+  postCancelEditButton.hidden = true;
+  postImage.required = true;
+  postImageLabel.textContent = "Imagem de capa (JPG, PNG ou WebP; até 10 MB)";
+  postImageHelp.textContent = "Imagens acima de 1920 px no lado maior são reduzidas automaticamente para 1080p.";
+  postCurrentCoverPreview.removeAttribute("src");
+  postCurrentCover.hidden = true;
+  updatePostContentCount();
+  updateCharacterCount(postTitle, postTitleCount);
+  updateCharacterCount(postSummary, postSummaryCount);
+}
+
 function createPostListItem(post) {
   const item = document.createElement("article");
   item.className = "admin-list-item";
@@ -686,13 +754,29 @@ function createPostListItem(post) {
   const details = document.createElement("div");
   details.className = "admin-list-item-details";
   details.append(title, views);
+
+  const actions = document.createElement("div");
+  actions.className = "admin-list-item-actions";
+  const canEdit = currentSession?.role === "admin" ||
+    post.autor?.login?.toLowerCase() === currentSession?.email?.toLowerCase();
+  if (canEdit) {
+    const editButton = document.createElement("button");
+    editButton.className = "admin-edit-button";
+    editButton.type = "button";
+    editButton.textContent = "Editar";
+    editButton.setAttribute("aria-label", `Editar reportagem: ${post.titulo}`);
+    editButton.addEventListener("click", () => startPostEdit(post));
+    actions.append(editButton);
+  }
+
   const removeButton = document.createElement("button");
   removeButton.className = "admin-remove-button";
   removeButton.type = "button";
   removeButton.textContent = "Remover";
   removeButton.addEventListener("click", () => removePost(post.id));
   item.append(image, details);
-  if (currentSession?.role === "admin") item.append(removeButton);
+  if (currentSession?.role === "admin") actions.append(removeButton);
+  if (actions.childElementCount) item.append(actions);
   return item;
 }
 

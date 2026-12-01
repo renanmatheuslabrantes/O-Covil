@@ -89,7 +89,7 @@
 
             <div class="admin-grid">
                 <section class="admin-panel">
-                    <h2>Novo post</h2>
+                    <h2 id="post-form-title">Novo post</h2>
                     <form id="post-form" class="admin-form">
                         <label for="post-title">Título</label>
                         <input id="post-title" name="titulo" maxlength="240" required>
@@ -114,10 +114,17 @@
                         <small class="form-help-text">Copie uma imagem e cole aqui com Ctrl+V, ou use o botão Imagem. JPG, PNG ou WebP até 10 MB; acima de 1920 px no lado maior, reduzimos automaticamente para 1080p.</small>
                         <input id="post-content-value" type="hidden" name="conteudo">
                         <div id="post-content-count" class="rich-text-count" aria-live="polite">0 / 10000</div>
-                        <label for="post-image">Imagem de capa (JPG, PNG ou WebP; até 10 MB)</label>
-                        <small class="form-help-text">Imagens acima de 1920 px no lado maior são reduzidas automaticamente para 1080p.</small>
+                        <label id="post-image-label" for="post-image">Imagem de capa (JPG, PNG ou WebP; até 10 MB)</label>
+                        <small id="post-image-help" class="form-help-text">Imagens acima de 1920 px no lado maior são reduzidas automaticamente para 1080p.</small>
                         <input id="post-image" name="imagem" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required>
-                        <button class="cta-button" type="submit">Publicar post</button>
+                        <div id="post-current-cover" class="post-current-cover" hidden>
+                            <img id="post-current-cover-preview" alt="Imagem de capa atual da reportagem">
+                            <span>A imagem atual será mantida se você não escolher outra.</span>
+                        </div>
+                        <div class="post-form-actions">
+                            <button id="post-submit-button" class="cta-button" type="submit">Publicar post</button>
+                            <button id="post-cancel-edit" class="post-cancel-edit" type="button" hidden>Cancelar edição</button>
+                        </div>
                         <p id="post-form-message" class="post-form-message" role="status" aria-live="polite" aria-atomic="true"></p>
                     </form>
                 </section>
