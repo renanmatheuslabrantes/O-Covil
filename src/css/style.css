@@ -921,6 +921,16 @@ nav a:hover {
     border-bottom: 1px solid rgba(200, 155, 60, 0.1);
 }
 
+.news-background {
+    background-color: #090909;
+    background-image:
+        linear-gradient(rgba(7, 7, 9, 0.72), rgba(7, 7, 9, 0.78)),
+        url("/images/novidades-marmore-negro.webp");
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+}
+
 #sobre p {
     max-width: 800px; /* Limita a largura do parágrafo para melhor leitura. */
     margin: 0 auto;
@@ -1130,7 +1140,7 @@ nav a:hover {
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
-    margin: -0.5rem 0 1.5rem;
+    margin: 1.5rem 0 0;
 }
 
 .post-share-button {
