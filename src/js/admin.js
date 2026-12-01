@@ -373,7 +373,7 @@ async function loadDashboard() {
   dashboardRefreshButton.disabled = true;
   dashboardRefreshButton.textContent = "Atualizando...";
   try {
-    const data = await request("/api/admin/dashboard");
+    const data = await request("/api/admin/posts?dashboard=1");
     renderDashboard(data);
   } catch (error) {
     showMessage(error.message || "Não foi possível carregar as métricas do painel.", true);
