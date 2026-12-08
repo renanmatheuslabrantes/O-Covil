@@ -5,6 +5,10 @@ const maximumPostImageDimension = 1920;
 const loginPanel = document.getElementById("login-panel");
 const contentPanel = document.getElementById("content-panel");
 const loginForm = document.getElementById("login-form");
+const adminNavigation = document.getElementById("admin-navigation");
+const adminNavigationLinks = [...adminNavigation.querySelectorAll(".admin-nav-link")];
+const adminNavigationAdminItems = adminNavigation.querySelectorAll("[data-admin-navigation]");
+const sidebarRole = document.getElementById("sidebar-role");
 const postForm = document.getElementById("post-form");
 const postFormMessage = document.getElementById("post-form-message");
 const logoutButton = document.getElementById("logout-button");
@@ -227,6 +231,12 @@ logoutButton.addEventListener("click", async () => {
 });
 
 dashboardRefreshButton.addEventListener("click", loadDashboard);
+
+adminNavigation.addEventListener("click", (event) => {
+  const link = event.target.closest(".admin-nav-link");
+  if (!link || link.hidden) return;
+  setActiveAdminNavigation(link);
+});
 
 profileForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -577,6 +587,11 @@ function showAuthenticatedArea(authenticated, session = null) {
   contentPanel.hidden = !authenticated;
   logoutButton.hidden = !authenticated;
   const isAdmin = currentSession?.role === "admin";
+  sidebarRole.textContent = isAdmin ? "Administrador" : "Jornalista";
+  adminNavigationAdminItems.forEach((item) => {
+    item.hidden = !isAdmin;
+  });
+  setActiveAdminNavigation(adminNavigationLinks[0]);
   accountsPanel.hidden = !isAdmin;
   heroVideoPanel.hidden = !isAdmin;
   document.getElementById("news-panel").hidden = !isAdmin;
@@ -719,8 +734,20 @@ function startPostEdit(post) {
   updateCharacterCount(postSummary, postSummaryCount);
   updatePostContentCount();
   clearPostMessage();
+  setActiveAdminNavigation(adminNavigation.querySelector('[href="#post-editor-panel"]'));
   postForm.scrollIntoView({ behavior: "smooth", block: "start" });
   postTitle.focus({ preventScroll: true });
+}
+
+function setActiveAdminNavigation(activeLink) {
+  if (!activeLink) return;
+  adminNavigationLinks.forEach((link) => {
+    if (link === activeLink) {
+      link.setAttribute("aria-current", "page");
+    } else {
+      link.removeAttribute("aria-current");
+    }
+  });
 }
 
 function resetPostForm() {
