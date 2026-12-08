@@ -1,3 +1,4 @@
+import "./seasonal-theme.js";
 import { postUrl } from "./post-url.js";
 
 const status = document.getElementById("post-status");

@@ -1,4 +1,5 @@
 
+import "./seasonal-theme.js";
 import { loadRemoteContent } from "./content.js";
 
 document.addEventListener('DOMContentLoaded', async () => {
