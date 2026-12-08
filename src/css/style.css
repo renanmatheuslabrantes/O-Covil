@@ -2205,8 +2205,14 @@ footer {
 }
 
 .admin-page #login-panel {
-    background: #15181e;
-    border: 1px solid #30343c;
+    background-color: #15181e;
+    background-image:
+        linear-gradient(180deg, rgba(13, 15, 18, 0.72), rgba(13, 15, 18, 0.9)),
+        url("/images/login-background-new-world.jpg");
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    border: 1px solid rgba(229, 154, 36, 0.5);
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.32);
     margin-top: 2rem;
 }
