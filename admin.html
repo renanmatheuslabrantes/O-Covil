@@ -12,7 +12,10 @@
 <body class="admin-page">
     <header>
         <div class="container header-container">
-            <a href="index.html" class="logo">O Covil</a>
+            <a href="index.html" class="logo">
+                <span>O Covil</span>
+                <small>/ Backoffice &amp; Redação</small>
+            </a>
             <button id="logout-button" class="cta-button admin-logout" type="button" hidden>Sair</button>
         </div>
     </header>
@@ -30,7 +33,62 @@
         </section>
 
         <section id="content-panel" hidden>
-            <div id="admin-message" class="admin-message" role="status"></div>
+            <div class="admin-shell">
+                <aside class="admin-sidebar" aria-label="Navegação do painel">
+                    <div class="admin-sidebar-brand">
+                        <span class="admin-sidebar-mark" aria-hidden="true">OC</span>
+                        <div>
+                            <strong>O Covil</strong>
+                            <span>Painel de gestão</span>
+                        </div>
+                    </div>
+                    <p id="sidebar-role" class="admin-sidebar-role"></p>
+                    <nav id="admin-navigation" class="admin-navigation" aria-label="Seções do painel">
+                        <a class="admin-nav-link" href="#dashboard-panel" aria-current="page">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>
+                            <span>Visão geral</span>
+                        </a>
+                        <a class="admin-nav-link" href="#posts-panel">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"></path><path d="M14 3v5h5M9 13h6M9 17h6"></path></svg>
+                            <span>Reportagens</span>
+                        </a>
+                        <a class="admin-nav-link" href="#post-editor-panel">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>
+                            <span>Nova reportagem</span>
+                        </a>
+                        <a class="admin-nav-link" href="#profile-panel">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>
+                            <span>Meu perfil</span>
+                        </a>
+                        <a class="admin-nav-link" href="#news-panel" data-admin-navigation hidden>
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 8h10M7 12h4M7 16h10"></path></svg>
+                            <span>Nossas novidades</span>
+                        </a>
+                        <a class="admin-nav-link" href="#carousel-panel">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9" r="1.5"></circle><path d="m21 15-5-5L5 20"></path></svg>
+                            <span>Adicionar ao carrossel</span>
+                        </a>
+                        <a class="admin-nav-link" href="#hero-video-panel" data-admin-navigation hidden>
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m10 9 5 3-5 3z"></path></svg>
+                            <span>Vídeo da página inicial</span>
+                        </a>
+                        <a class="admin-nav-link" href="#accounts-panel" data-admin-navigation hidden>
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"></circle><path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5"></path></svg>
+                            <span>Contas do painel</span>
+                        </a>
+                        <a class="admin-nav-link" href="#recruitment-panel" data-admin-navigation hidden>
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg>
+                            <span>Recrutamento</span>
+                        </a>
+                        <a class="admin-nav-link" href="#carousel-images-panel">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="m5 17 5-5 3 3 3-4 3 6"></path></svg>
+                            <span>Fotos do carrossel</span>
+                        </a>
+                    </nav>
+                </aside>
+
+                <div class="admin-workspace">
+                    <div id="admin-message" class="admin-message" role="status"></div>
 
             <section id="dashboard-panel" class="admin-dashboard" aria-labelledby="dashboard-title">
                 <div class="admin-dashboard-heading">
@@ -88,7 +146,7 @@
             </section>
 
             <div class="admin-grid">
-                <section class="admin-panel">
+                <section id="post-editor-panel" class="admin-panel">
                     <h2 id="post-form-title">Novo post</h2>
                     <form id="post-form" class="admin-form">
                         <label for="post-title">Título</label>
@@ -129,7 +187,7 @@
                     </form>
                 </section>
 
-                <section class="admin-panel">
+                <section id="carousel-panel" class="admin-panel">
                     <h2>Nova foto no carrossel</h2>
                     <form id="carousel-form" class="admin-form">
                         <label for="carousel-caption">Legenda (opcional)</label>
@@ -176,7 +234,7 @@
                 <div id="accounts-list" class="admin-list"></div>
             </section>
 
-            <section class="admin-panel admin-list-panel">
+            <section id="posts-panel" class="admin-panel admin-list-panel">
                 <h2>Posts publicados</h2>
                 <div id="posts-list" class="admin-list"></div>
             </section>
@@ -191,10 +249,12 @@
                 <div id="recruitment-list" class="admin-recruitment-list"></div>
             </section>
 
-            <section class="admin-panel admin-list-panel">
+            <section id="carousel-images-panel" class="admin-panel admin-list-panel">
                 <h2>Fotos do carrossel</h2>
                 <div id="carousel-list" class="admin-list"></div>
             </section>
+                </div>
+            </div>
         </section>
     </main>
 
