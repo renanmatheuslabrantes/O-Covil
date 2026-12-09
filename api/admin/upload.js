@@ -1,6 +1,10 @@
 import { getSession, requireRole } from "../_lib/auth.js";
 import { sql } from "../_lib/db.js";
-import { createImageKitUploadAuthorization, isValidImageUploadRequest } from "../_lib/media.js";
+import {
+  createImageKitUploadAuthorization,
+  isValidImageUploadRequest,
+  registerImageKitMedia
+} from "../_lib/media.js";
 
 export default async function handler(req, res) {
   if (req.method === "GET" || req.method === "PUT") {
@@ -42,16 +46,31 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: "Não autorizado." });
   }
 
-  if (!isValidImageUploadRequest(req.body || {})) {
+  const media = req.body || {};
+  if (!isValidImageUploadRequest(media)) {
     return res.status(400).json({ error: "Arquivo de imagem inválido ou acima do limite permitido." });
+  }
+
+  if (media.action && media.action !== "authorize" && media.action !== "register") {
+    return res.status(400).json({ error: "Ação de upload inválida." });
+  }
+
+  if (media.action === "register" && (typeof media.fileId !== "string" || typeof media.url !== "string")) {
+    return res.status(400).json({ error: "Os dados da imagem enviada são inválidos." });
   }
 
   try {
     res.setHeader("Cache-Control", "no-store");
+    if (media.action === "register") {
+      const registeredMedia = await registerImageKitMedia(media);
+      return res.status(201).json(registeredMedia);
+    }
+
     return res.status(200).json(createImageKitUploadAuthorization());
   } catch (error) {
-    console.error("Falha ao gerar autorização de upload do ImageKit:", error);
-    return res.status(500).json({ error: error.message || "Não foi possível preparar o envio da imagem." });
+    const operation = media.action === "register" ? "registrar mídia" : "gerar autorização";
+    console.error(`Falha ao ${operation} no ImageKit:`, error);
+    return res.status(500).json({ error: error.message || "Não foi possível concluir o upload da imagem." });
   }
 }
 

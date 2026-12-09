@@ -171,8 +171,7 @@ O administrador inicial é definido por `ADMIN_USERNAME` (ou `ADMIN_EMAIL`) e `A
 | `GET, POST, DELETE /api/admin/carousel` | Autenticado; lista e adiciona imagens. A remoção é exclusiva do administrador. |
 | `GET, POST /api/admin/users` | Administrador; lista e cria contas do painel. |
 | `GET, PUT /api/admin/profile` | Autenticado; consulta ou atualiza o perfil do próprio usuário. |
-| `POST /api/admin/upload` | Gera autorização temporária para uploads autenticados de imagens ao ImageKit. |
-| `POST /api/admin/media` | Confirma no ImageKit e registra a URL e o ID do arquivo para permitir exclusões. |
+| `POST /api/admin/upload` | Com `action: "authorize"`, gera autorização temporária; com `action: "register"`, confirma no ImageKit e registra os dados para permitir exclusões. |
 | `GET, PUT /api/admin/upload` | Leitura e alteração do link do vídeo de fundo, exclusivas do administrador. |
 | `POST /api/applications` | Público; envia um pedido de recrutamento. `GET` e `DELETE` são exclusivos do administrador. |
 

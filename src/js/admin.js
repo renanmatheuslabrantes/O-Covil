@@ -853,6 +853,7 @@ async function uploadFile(file, folder) {
   const uploadAuth = await request("/api/admin/upload", {
     method: "POST",
     body: JSON.stringify({
+      action: "authorize",
       folder,
       fileName,
       contentType: file.type,
@@ -879,9 +880,10 @@ async function uploadFile(file, folder) {
     throw new Error(uploadedFile.message || "O ImageKit não conseguiu receber a imagem.");
   }
 
-  await request("/api/admin/media", {
+  await request("/api/admin/upload", {
     method: "POST",
     body: JSON.stringify({
+      action: "register",
       fileId: uploadedFile.fileId,
       url: uploadedFile.url,
       folder,
