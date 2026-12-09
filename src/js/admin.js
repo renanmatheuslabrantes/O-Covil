@@ -860,33 +860,41 @@ async function uploadFile(file, folder) {
       size: file.size
     })
   });
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("api_key", uploadAuth.apiKey);
+  formData.append("timestamp", String(uploadAuth.timestamp));
+  formData.append("public_id", uploadAuth.publicId);
+  formData.append("overwrite", "false");
+  formData.append("signature", uploadAuth.signature);
+
   let response;
   try {
-    response = await fetch(uploadAuth.uploadUrl, {
-      method: "PUT",
-      headers: { "Content-Type": file.type },
-      body: file
+    response = await fetch(`https://api.cloudinary.com/v1_1/${uploadAuth.cloudName}/image/upload`, {
+      method: "POST",
+      body: formData
     });
   } catch {
-    throw new Error("Falha ao enviar para o R2. Verifique o CORS do bucket e a conexão.");
+    throw new Error("Falha ao enviar a imagem para o Cloudinary. Verifique sua conexão.");
   }
+  const uploadedFile = await response.json();
   if (!response.ok) {
-    throw new Error(`O Cloudflare R2 recusou o envio da imagem (HTTP ${response.status}).`);
+    throw new Error(uploadedFile.error?.message || `O Cloudinary recusou o envio da imagem (HTTP ${response.status}).`);
   }
 
   await request("/api/admin/upload", {
     method: "POST",
     body: JSON.stringify({
       action: "register",
-      objectKey: uploadAuth.objectKey,
-      url: uploadAuth.publicUrl,
+      publicId: uploadedFile.public_id,
+      url: uploadedFile.secure_url,
       folder,
-      fileName,
+      fileName: uploadAuth.fileName,
       contentType: file.type,
       size: file.size
     })
   });
-  return { url: uploadAuth.publicUrl };
+  return { url: uploadedFile.secure_url };
 }
 
 function capturePostEditorSelection() {

@@ -1,9 +1,9 @@
 import { getSession, requireRole } from "../_lib/auth.js";
 import { sql } from "../_lib/db.js";
 import {
-  createR2UploadAuthorization,
+  createCloudinaryUploadAuthorization,
   isValidImageUploadRequest,
-  registerR2Media
+  registerCloudinaryMedia
 } from "../_lib/media.js";
 
 export default async function handler(req, res) {
@@ -55,22 +55,22 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Ação de upload inválida." });
   }
 
-  if (media.action === "register" && (typeof media.objectKey !== "string" || typeof media.url !== "string")) {
+  if (media.action === "register" && (typeof media.publicId !== "string" || typeof media.url !== "string")) {
     return res.status(400).json({ error: "Os dados da imagem enviada são inválidos." });
   }
 
   try {
     res.setHeader("Cache-Control", "no-store");
     if (media.action === "register") {
-      const registeredMedia = await registerR2Media(media);
+      const registeredMedia = await registerCloudinaryMedia(media);
       return res.status(201).json(registeredMedia);
     }
 
-    const uploadAuthorization = await createR2UploadAuthorization(media);
+    const uploadAuthorization = createCloudinaryUploadAuthorization(media);
     return res.status(200).json(uploadAuthorization);
   } catch (error) {
     const operation = media.action === "register" ? "registrar mídia" : "gerar autorização";
-    console.error(`Falha ao ${operation} no Cloudflare R2:`, error);
+    console.error(`Falha ao ${operation} no Cloudinary:`, error);
     return res.status(500).json({ error: error.message || "Não foi possível concluir o upload da imagem." });
   }
 }
