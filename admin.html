@@ -136,12 +136,12 @@
 
             <section id="hero-video-panel" class="admin-panel admin-list-panel" hidden>
                 <h2>Vídeo de fundo da página inicial</h2>
-                <p>Envie um vídeo MP4 (H.264) ou WebM de até 100 MB. O novo vídeo substituirá o atual após o envio.</p>
+                <p>Informe um link público direto para um vídeo MP4 ou WebM. Links para páginas como YouTube ou Google Drive não funcionam como fonte do vídeo.</p>
                 <form id="hero-video-form" class="admin-form">
-                    <label for="hero-video-file">Arquivo de vídeo</label>
-                    <input id="hero-video-file" name="video" type="file" accept=".mp4,.webm,video/mp4,video/webm" required>
+                    <label for="hero-video-url">Link direto do vídeo</label>
+                    <input id="hero-video-url" name="videoUrl" type="url" inputmode="url" placeholder="https://exemplo.com/video.mp4" required>
                     <video id="hero-video-preview" class="hero-video-preview" controls muted playsinline hidden></video>
-                    <button class="cta-button" type="submit">Atualizar vídeo de fundo</button>
+                    <button class="cta-button" type="submit">Salvar link do vídeo</button>
                 </form>
             </section>
 

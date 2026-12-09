@@ -1,10 +1,7 @@
-import { del } from "@vercel/blob";
 import { sql } from "../_lib/db.js";
 import { requireSession } from "../_lib/auth.js";
 import { extractPostImageUrls, preparePostContent, toPublicPost } from "../_lib/post-content.js";
-
-const blobHostSuffix = ".public.blob.vercel-storage.com";
-const postImagePathPattern = /^\/posts\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(jpg|jpeg|png|webp)$/i;
+import { deleteMediaUrl, isManagedImageUrl } from "../_lib/media.js";
 
 export default async function handler(req, res) {
   const session = requireSession(req, res);
@@ -136,7 +133,7 @@ export default async function handler(req, res) {
       if (post) {
         const imageUrls = new Set([post.imagem_url, ...extractPostImageUrls(post.conteudo)].filter(Boolean));
         await Promise.all([...imageUrls].map((url) =>
-          del(url).catch((error) => console.error("Falha ao apagar imagem do Blob:", error))
+          deleteMediaUrl(url).catch((error) => console.error("Falha ao apagar imagem da reportagem:", error))
         ));
       }
       return res.status(204).end();
@@ -229,11 +226,5 @@ async function getDashboardData(session) {
 }
 
 function isValidImageUrl(value) {
-  if (typeof value !== "string" || value.length > 2048) return false;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && url.hostname.endsWith(blobHostSuffix) && postImagePathPattern.test(url.pathname);
-  } catch {
-    return false;
-  }
+  return isManagedImageUrl(value, "posts");
 }

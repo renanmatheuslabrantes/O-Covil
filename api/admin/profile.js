@@ -1,9 +1,6 @@
-import { del } from "@vercel/blob";
 import { sql } from "../_lib/db.js";
 import { requireSession } from "../_lib/auth.js";
-
-const blobHostSuffix = ".public.blob.vercel-storage.com";
-const profileImagePathPattern = /^\/profiles\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(jpg|jpeg|png|webp)$/i;
+import { deleteMediaUrl, isManagedImageUrl } from "../_lib/media.js";
 
 export default async function handler(req, res) {
   const session = requireSession(req, res);
@@ -44,7 +41,7 @@ export default async function handler(req, res) {
       `;
 
       if (previous?.avatar_url && previous.avatar_url !== profile.avatar_url) {
-        await del(previous.avatar_url).catch((error) => console.error("Falha ao apagar foto de perfil antiga:", error));
+        await deleteMediaUrl(previous.avatar_url).catch((error) => console.error("Falha ao apagar foto de perfil antiga:", error));
       }
 
       return res.status(200).json({
@@ -72,11 +69,5 @@ function isValidDescription(value) {
 
 function isValidAvatarUrl(value) {
   if (value === "") return true;
-  if (typeof value !== "string" || value.length > 2048) return false;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && url.hostname.endsWith(blobHostSuffix) && profileImagePathPattern.test(url.pathname);
-  } catch {
-    return false;
-  }
+  return isManagedImageUrl(value, "profiles");
 }

@@ -1,6 +1,6 @@
-import { del } from "@vercel/blob";
 import { sql } from "../_lib/db.js";
 import { requireSession } from "../_lib/auth.js";
+import { deleteMediaUrl, isManagedImageUrl } from "../_lib/media.js";
 
 export default async function handler(req, res) {
   const session = requireSession(req, res);
@@ -13,7 +13,7 @@ export default async function handler(req, res) {
     }
     if (req.method === "POST") {
       const { legenda, link, imagemUrl } = req.body || {};
-      if (!isValidText(imagemUrl, 1, 2048) || !isValidOptionalUrl(link)) {
+      if (!isManagedImageUrl(imagemUrl, "content") || !isValidOptionalUrl(link)) {
         return res.status(400).json({ error: "Imagem do carrossel inválida." });
       }
       const [item] = await sql`insert into carousel (legenda, link, imagem_url) values (${legenda?.trim() || ""}, ${link?.trim() || ""}, ${imagemUrl}) returning id, legenda, link, imagem_url`;
@@ -28,7 +28,7 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: "Identificador inválido." });
       }
       const [item] = await sql`delete from carousel where id = ${id} returning imagem_url`;
-      if (item?.imagem_url) await del(item.imagem_url).catch((error) => console.error("Falha ao apagar imagem do Blob:", error));
+      if (item?.imagem_url) await deleteMediaUrl(item.imagem_url).catch((error) => console.error("Falha ao apagar imagem do carrossel:", error));
       return res.status(204).end();
     }
     return res.status(405).json({ error: "Método não permitido." });

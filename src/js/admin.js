@@ -1,5 +1,3 @@
-import { upload as uploadBlob } from "https://esm.sh/@vercel/blob@2.8.0/client";
-
 const maximumPostImageSizeInBytes = 10 * 1024 * 1024;
 const maximumPostImageDimension = 1920;
 const loginPanel = document.getElementById("login-panel");
@@ -58,7 +56,7 @@ const accountRole = document.getElementById("account-role");
 const accountAdminOption = document.getElementById("account-admin-option");
 const heroVideoPanel = document.getElementById("hero-video-panel");
 const heroVideoForm = document.getElementById("hero-video-form");
-const heroVideoFile = document.getElementById("hero-video-file");
+const heroVideoUrl = document.getElementById("hero-video-url");
 const heroVideoPreview = document.getElementById("hero-video-preview");
 let currentSession = null;
 let currentProfile = null;
@@ -72,25 +70,21 @@ postEditorToolbar.addEventListener("mousedown", (event) => {
 
 heroVideoForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const file = heroVideoFile.files[0];
-  if (!validateVideo(file)) return;
-  setFormBusy(heroVideoForm, true, "Enviando vídeo...");
+  const videoUrl = heroVideoUrl.value.trim();
+  if (!validateVideoUrl(videoUrl)) return;
+  setFormBusy(heroVideoForm, true, "Salvando link...");
 
   try {
-    const upload = await uploadFile(file, "hero", ({ percentage }) => {
-      setFormBusy(heroVideoForm, true, `Enviando vídeo... ${Math.round(percentage)}%`);
-    });
     const setting = await request("/api/admin/upload", {
       method: "PUT",
-      body: JSON.stringify({ videoUrl: upload.url })
+      body: JSON.stringify({ videoUrl })
     });
     renderHeroVideoPreview(setting.videoUrl);
-    heroVideoForm.reset();
-    showMessage("Vídeo de fundo atualizado.");
+    showMessage("Link do vídeo de fundo atualizado.");
   } catch (error) {
-    showMessage(error.message || "Não foi possível atualizar o vídeo de fundo.", true);
+    showMessage(error.message || "Não foi possível salvar o link do vídeo.", true);
   } finally {
-    setFormBusy(heroVideoForm, false, "Atualizar vídeo de fundo");
+    setFormBusy(heroVideoForm, false, "Salvar link do vídeo");
   }
 });
 
@@ -576,9 +570,14 @@ async function loadHeroVideo() {
 }
 
 function renderHeroVideoPreview(url) {
-  heroVideoPreview.src = url || "";
+  heroVideoUrl.value = url || "";
   heroVideoPreview.hidden = !url;
-  if (url) heroVideoPreview.load();
+  if (url) {
+    heroVideoPreview.src = url;
+  } else {
+    heroVideoPreview.removeAttribute("src");
+  }
+  heroVideoPreview.load();
 }
 
 function showAuthenticatedArea(authenticated, session = null) {
@@ -848,17 +847,54 @@ async function removeContent(id, type) {
   }
 }
 
-async function uploadFile(file, folder, onUploadProgress) {
+async function uploadFile(file, folder) {
   const extension = file.name.split(".").pop().toLowerCase();
-  const pathname = `${folder}/${crypto.randomUUID()}.${extension}`;
-  return uploadBlob(pathname, file, {
-    access: "public",
-    contentType: file.type,
-    handleUploadUrl: "/api/admin/upload",
-    multipart: folder === "hero",
-    onUploadProgress,
-    clientPayload: JSON.stringify({ contentType: file.type })
+  const fileName = `${crypto.randomUUID()}.${extension}`;
+  const uploadAuth = await request("/api/admin/upload", {
+    method: "POST",
+    body: JSON.stringify({
+      action: "authorize",
+      folder,
+      fileName,
+      contentType: file.type,
+      size: file.size
+    })
   });
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("api_key", uploadAuth.apiKey);
+  formData.append("timestamp", String(uploadAuth.timestamp));
+  formData.append("public_id", uploadAuth.publicId);
+  formData.append("overwrite", "false");
+  formData.append("signature", uploadAuth.signature);
+
+  let response;
+  try {
+    response = await fetch(`https://api.cloudinary.com/v1_1/${uploadAuth.cloudName}/image/upload`, {
+      method: "POST",
+      body: formData
+    });
+  } catch {
+    throw new Error("Falha ao enviar a imagem para o Cloudinary. Verifique sua conexão.");
+  }
+  const uploadedFile = await response.json();
+  if (!response.ok) {
+    throw new Error(uploadedFile.error?.message || `O Cloudinary recusou o envio da imagem (HTTP ${response.status}).`);
+  }
+
+  await request("/api/admin/upload", {
+    method: "POST",
+    body: JSON.stringify({
+      action: "register",
+      publicId: uploadedFile.public_id,
+      url: uploadedFile.secure_url,
+      folder,
+      fileName: uploadAuth.fileName,
+      contentType: file.type,
+      size: file.size
+    })
+  });
+  return { url: uploadedFile.secure_url };
 }
 
 function capturePostEditorSelection() {
@@ -985,18 +1021,17 @@ function validateImage(file, {
   return true;
 }
 
-function validateVideo(file) {
-  const acceptedTypes = { mp4: "video/mp4", webm: "video/webm" };
-  const extension = file?.name.split(".").pop().toLowerCase();
-  if (!file || acceptedTypes[extension] !== file.type) {
-    showMessage("Selecione um vídeo MP4 ou WebM válido.", true);
+function validateVideoUrl(value) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    showMessage("Informe um link HTTPS direto e público para o vídeo.", true);
     return false;
   }
-  if (file.size > 100 * 1024 * 1024) {
-    showMessage("O vídeo deve ter no máximo 100 MB.", true);
-    return false;
-  }
-  return true;
+  if (url.protocol === "https:" && !url.username && !url.password) return true;
+  showMessage("Informe um link HTTPS direto e público para o vídeo.", true);
+  return false;
 }
 
 function setFormBusy(form, busy, text) {
