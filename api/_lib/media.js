@@ -1,8 +1,8 @@
-import { createHmac, randomUUID } from "node:crypto";
+import { DeleteObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { del } from "@vercel/blob";
 import { sql } from "./db.js";
 
-const imageKitFilesApi = "https://api.imagekit.io/v1/files";
 const blobHostSuffix = ".public.blob.vercel-storage.com";
 const uuidFileNamePattern = "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 const imageUploadRules = {
@@ -20,6 +20,9 @@ const imageUploadRules = {
   }
 };
 
+let cachedR2Config;
+let cachedS3Client;
+
 export function isValidImageUploadRequest({ folder, fileName, contentType, size } = {}) {
   const rules = imageUploadRules[folder];
   if (!rules || typeof fileName !== "string" || typeof contentType !== "string") return false;
@@ -30,12 +33,27 @@ export function isValidImageUploadRequest({ folder, fileName, contentType, size 
   return validFileName.test(fileName) && rules.contentTypes[extension] === contentType;
 }
 
-export function createImageKitUploadAuthorization() {
-  const { publicKey, privateKey } = getImageKitConfig();
-  const token = randomUUID();
-  const expire = Math.floor(Date.now() / 1000) + 5 * 60;
-  const signature = createHmac("sha1", privateKey).update(`${token}${expire}`).digest("hex");
-  return { publicKey, token, expire, signature };
+export async function createR2UploadAuthorization({ folder, fileName, contentType, size } = {}) {
+  if (!isValidImageUploadRequest({ folder, fileName, contentType, size })) {
+    throw new Error("Os dados do arquivo enviado são inválidos.");
+  }
+
+  const { bucket, publicBaseUrl } = getR2Config();
+  const objectKey = `${folder}/${fileName}`;
+  const uploadUrl = await getSignedUrl(
+    getR2Client(),
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: objectKey,
+      ContentLength: size,
+      ContentType: contentType
+    }),
+    {
+      expiresIn: 5 * 60,
+      signableHeaders: new Set(["content-length", "content-type"])
+    }
+  );
+  return { uploadUrl, objectKey, publicUrl: `${publicBaseUrl}/${objectKey}` };
 }
 
 export function isManagedImageUrl(value, folder) {
@@ -47,7 +65,7 @@ export function isManagedImageUrl(value, folder) {
   const pathPattern = new RegExp(`^/${folder}/${uuidFileNamePattern}\\.(?:${extensions})$`, "i");
   if (url.hostname.endsWith(blobHostSuffix)) return pathPattern.test(url.pathname);
 
-  const relativePath = getImageKitRelativePath(url);
+  const relativePath = getR2RelativePath(url);
   return relativePath !== null && pathPattern.test(relativePath);
 }
 
@@ -58,40 +76,40 @@ export function isManagedMediaUrl(value) {
   return Object.keys(imageUploadRules).some((folder) => isManagedImageUrl(value, folder));
 }
 
-export async function registerImageKitMedia({ fileId, url, folder, fileName, contentType, size } = {}) {
+export async function registerR2Media({ objectKey, url, folder, fileName, contentType, size } = {}) {
   if (
-    typeof fileId !== "string" ||
-    fileId.length < 1 ||
-    fileId.length > 256 ||
+    typeof objectKey !== "string" ||
+    objectKey !== `${folder}/${fileName}` ||
     !isValidImageUploadRequest({ folder, fileName, contentType, size }) ||
-    !isManagedImageUrl(url, folder)
+    !isManagedImageUrl(url, folder) ||
+    url !== `${getR2Config().publicBaseUrl}/${objectKey}`
   ) {
     throw new Error("Os dados do arquivo enviado são inválidos.");
   }
 
-  const imageKitFile = await requestImageKitFile(fileId);
-  const filePath = typeof imageKitFile.filePath === "string" ? imageKitFile.filePath.replace(/^\/+/, "") : "";
-  if (
-    imageKitFile.fileId !== fileId ||
-    imageKitFile.url !== url ||
-    imageKitFile.fileType !== "image" ||
-    filePath !== `${folder}/${fileName}` ||
-    Number(imageKitFile.size) !== size
-  ) {
-    throw new Error("O ImageKit não confirmou os dados do arquivo enviado.");
+  const { bucket } = getR2Config();
+  const s3 = getR2Client();
+  const object = await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: objectKey }));
+  if (object.ContentLength !== size || object.ContentType !== contentType) {
+    try {
+      await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: objectKey }));
+    } catch (cleanupError) {
+      console.error("Falha ao remover upload R2 não validado:", cleanupError);
+    }
+    throw new Error("O Cloudflare R2 não confirmou os dados do arquivo enviado.");
   }
 
   try {
     await sql`
       insert into media_assets (url, file_id)
-      values (${url}, ${fileId})
+      values (${url}, ${objectKey})
       on conflict (url) do update set file_id = excluded.file_id
     `;
   } catch (error) {
     try {
-      await requestImageKitFile(fileId, "DELETE");
+      await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: objectKey }));
     } catch (cleanupError) {
-      console.error("Falha ao remover upload ImageKit não registrado:", cleanupError);
+      console.error("Falha ao remover upload R2 não registrado:", cleanupError);
     }
     throw error;
   }
@@ -113,38 +131,66 @@ export async function deleteMediaUrl(value) {
 
   const [asset] = await sql`select file_id from media_assets where url = ${value}`;
   if (!asset) {
-    throw new Error("Não foi encontrado o identificador da mídia no ImageKit.");
+    throw new Error("Não foi encontrada a chave da mídia no Cloudflare R2.");
   }
 
-  await requestImageKitFile(asset.file_id, "DELETE");
+  await getR2Client().send(new DeleteObjectCommand({
+    Bucket: getR2Config().bucket,
+    Key: asset.file_id
+  }));
   await sql`delete from media_assets where url = ${value}`;
 }
 
-function getImageKitConfig() {
-  const publicKey = process.env.IMAGEKIT_PUBLIC_KEY;
-  const privateKey = process.env.IMAGEKIT_PRIVATE_KEY;
-  const urlEndpoint = process.env.IMAGEKIT_URL_ENDPOINT;
-  if (!publicKey || !privateKey || !urlEndpoint) {
-    throw new Error("Configure IMAGEKIT_PUBLIC_KEY, IMAGEKIT_PRIVATE_KEY e IMAGEKIT_URL_ENDPOINT.");
+function getR2Config() {
+  const accountId = process.env.R2_ACCOUNT_ID;
+  const accessKeyId = process.env.R2_ACCESS_KEY_ID;
+  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
+  const bucket = process.env.R2_BUCKET_NAME;
+  const publicBaseUrlValue = process.env.R2_PUBLIC_BASE_URL;
+  if (!accountId || !accessKeyId || !secretAccessKey || !bucket || !publicBaseUrlValue) {
+    throw new Error("Configure R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME e R2_PUBLIC_BASE_URL.");
   }
 
-  const endpoint = parseHttpsUrl(urlEndpoint);
-  if (!endpoint || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
-    throw new Error("IMAGEKIT_URL_ENDPOINT deve ser um endpoint HTTPS válido.");
+  const publicBaseUrl = parseHttpsUrl(publicBaseUrlValue);
+  if (!publicBaseUrl || publicBaseUrl.username || publicBaseUrl.password || publicBaseUrl.search || publicBaseUrl.hash) {
+    throw new Error("R2_PUBLIC_BASE_URL deve ser uma URL HTTPS válida.");
   }
-  return { publicKey, privateKey, endpoint };
+  return {
+    accountId,
+    accessKeyId,
+    secretAccessKey,
+    bucket,
+    publicBaseUrl: publicBaseUrl.toString().replace(/\/+$/, "")
+  };
 }
 
-function getImageKitRelativePath(url) {
-  let endpoint;
+function getR2Client() {
+  const config = getR2Config();
+  const cacheKey = `${config.accountId}:${config.accessKeyId}:${config.secretAccessKey}:${config.bucket}`;
+  if (cacheKey !== cachedR2Config) {
+    cachedS3Client = new S3Client({
+      region: "auto",
+      endpoint: `https://${config.accountId}.r2.cloudflarestorage.com`,
+      credentials: {
+        accessKeyId: config.accessKeyId,
+        secretAccessKey: config.secretAccessKey
+      }
+    });
+    cachedR2Config = cacheKey;
+  }
+  return cachedS3Client;
+}
+
+function getR2RelativePath(url) {
+  let publicBaseUrl;
   try {
-    endpoint = getImageKitConfig().endpoint;
+    publicBaseUrl = new URL(getR2Config().publicBaseUrl);
   } catch {
     return null;
   }
 
-  const basePath = endpoint.pathname.replace(/\/+$/, "");
-  if (url.origin !== endpoint.origin || !url.pathname.startsWith(`${basePath}/`)) return null;
+  const basePath = publicBaseUrl.pathname.replace(/\/+$/, "");
+  if (url.origin !== publicBaseUrl.origin || !url.pathname.startsWith(`${basePath}/`)) return null;
   return url.pathname.slice(basePath.length);
 }
 
@@ -156,31 +202,4 @@ function parseHttpsUrl(value) {
   } catch {
     return null;
   }
-}
-
-async function requestImageKitFile(fileId, method = "GET") {
-  const { privateKey } = getImageKitConfig();
-  const response = await fetch(`${imageKitFilesApi}/${encodeURIComponent(fileId)}`, {
-    method,
-    headers: {
-      Authorization: `Basic ${Buffer.from(`${privateKey}:`, "utf8").toString("base64")}`
-    }
-  });
-
-  if (method === "DELETE" && response.status === 404) return null;
-  if (response.status === 204) return null;
-
-  const responseText = await response.text();
-  let data = null;
-  if (responseText) {
-    try {
-      data = JSON.parse(responseText);
-    } catch {
-      data = { message: responseText.slice(0, 300) };
-    }
-  }
-  if (!response.ok) {
-    throw new Error(data?.message || `A API do ImageKit respondeu com status ${response.status}.`);
-  }
-  return data;
 }

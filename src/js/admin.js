@@ -860,39 +860,33 @@ async function uploadFile(file, folder) {
       size: file.size
     })
   });
-  const formData = new FormData();
-  formData.append("file", file);
-  formData.append("fileName", fileName);
-  formData.append("folder", `/${folder}`);
-  formData.append("useUniqueFileName", "false");
-  formData.append("overwriteFile", "false");
-  formData.append("publicKey", uploadAuth.publicKey);
-  formData.append("token", uploadAuth.token);
-  formData.append("expire", String(uploadAuth.expire));
-  formData.append("signature", uploadAuth.signature);
-
-  const response = await fetch("https://upload.imagekit.io/api/v1/files/upload", {
-    method: "POST",
-    body: formData
-  });
-  const uploadedFile = await response.json();
+  let response;
+  try {
+    response = await fetch(uploadAuth.uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": file.type },
+      body: file
+    });
+  } catch {
+    throw new Error("Falha ao enviar para o R2. Verifique o CORS do bucket e a conexão.");
+  }
   if (!response.ok) {
-    throw new Error(uploadedFile.message || "O ImageKit não conseguiu receber a imagem.");
+    throw new Error(`O Cloudflare R2 recusou o envio da imagem (HTTP ${response.status}).`);
   }
 
   await request("/api/admin/upload", {
     method: "POST",
     body: JSON.stringify({
       action: "register",
-      fileId: uploadedFile.fileId,
-      url: uploadedFile.url,
+      objectKey: uploadAuth.objectKey,
+      url: uploadAuth.publicUrl,
       folder,
       fileName,
       contentType: file.type,
       size: file.size
     })
   });
-  return uploadedFile;
+  return { url: uploadAuth.publicUrl };
 }
 
 function capturePostEditorSelection() {
