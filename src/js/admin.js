@@ -1,5 +1,3 @@
-import { upload as uploadBlob } from "https://esm.sh/@vercel/blob@2.8.0/client";
-
 const maximumPostImageSizeInBytes = 10 * 1024 * 1024;
 const maximumPostImageDimension = 1920;
 const loginPanel = document.getElementById("login-panel");
@@ -849,17 +847,50 @@ async function removeContent(id, type) {
   }
 }
 
-async function uploadFile(file, folder, onUploadProgress) {
+async function uploadFile(file, folder) {
   const extension = file.name.split(".").pop().toLowerCase();
-  const pathname = `${folder}/${crypto.randomUUID()}.${extension}`;
-  return uploadBlob(pathname, file, {
-    access: "public",
-    contentType: file.type,
-    handleUploadUrl: "/api/admin/upload",
-    multipart: folder === "hero",
-    onUploadProgress,
-    clientPayload: JSON.stringify({ contentType: file.type })
+  const fileName = `${crypto.randomUUID()}.${extension}`;
+  const uploadAuth = await request("/api/admin/upload", {
+    method: "POST",
+    body: JSON.stringify({
+      folder,
+      fileName,
+      contentType: file.type,
+      size: file.size
+    })
   });
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("fileName", fileName);
+  formData.append("folder", `/${folder}`);
+  formData.append("useUniqueFileName", "false");
+  formData.append("overwriteFile", "false");
+  formData.append("publicKey", uploadAuth.publicKey);
+  formData.append("token", uploadAuth.token);
+  formData.append("expire", String(uploadAuth.expire));
+  formData.append("signature", uploadAuth.signature);
+
+  const response = await fetch("https://upload.imagekit.io/api/v1/files/upload", {
+    method: "POST",
+    body: formData
+  });
+  const uploadedFile = await response.json();
+  if (!response.ok) {
+    throw new Error(uploadedFile.message || "O ImageKit não conseguiu receber a imagem.");
+  }
+
+  await request("/api/admin/media", {
+    method: "POST",
+    body: JSON.stringify({
+      fileId: uploadedFile.fileId,
+      url: uploadedFile.url,
+      folder,
+      fileName,
+      contentType: file.type,
+      size: file.size
+    })
+  });
+  return uploadedFile;
 }
 
 function capturePostEditorSelection() {

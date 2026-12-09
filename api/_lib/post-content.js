@@ -1,10 +1,9 @@
 import sanitizeHtml from "sanitize-html";
+import { isManagedImageUrl } from "./media.js";
 
 const richContentPrefix = "rich-html-v1:";
 const maximumPostHtmlLength = 1_000_000;
 const allowedTags = ["p", "br", "h2", "h3", "strong", "b", "em", "i", "u", "ul", "ol", "li", "blockquote", "a", "img"];
-const blobHostSuffix = ".public.blob.vercel-storage.com";
-const postImagePathPattern = /^\/posts\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(jpg|jpeg|png|webp)$/i;
 const richContentOptions = {
   allowedTags,
   allowedAttributes: { a: ["href"], img: ["src", "alt"] },
@@ -55,13 +54,5 @@ export function extractPostImageUrls(value) {
 }
 
 function isValidPostImageUrl(value) {
-  if (typeof value !== "string" || value.length > 2048) return false;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" &&
-      url.hostname.endsWith(blobHostSuffix) &&
-      postImagePathPattern.test(url.pathname);
-  } catch {
-    return false;
-  }
+  return isManagedImageUrl(value, "posts");
 }

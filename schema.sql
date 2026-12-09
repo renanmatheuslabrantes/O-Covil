@@ -44,6 +44,12 @@ create table if not exists site_settings (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists media_assets (
+  url text primary key,
+  file_id text not null,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists alistamentos (
   id bigserial primary key,
   nome varchar(80) not null,

@@ -36,6 +36,7 @@ Portal da comunidade O Covil, com notícias sobre New World, páginas informativ
 - Autenticação com contas de administrador e jornalista.
 - Dashboard com publicações, visualizações, média de acessos e publicações por mês; o administrador também vê o ranking dos jornalistas.
 - Editor de reportagens com conteúdo formatado, imagem de capa e imagens no corpo do texto.
+- Envio de imagens para o ImageKit, com URLs públicas e exclusão dos arquivos junto com o conteúdo.
 - Edição de reportagens pelo autor ou por um administrador; somente administradores podem excluí-las.
 - Gerenciamento de novidades, carrossel, perfis, contas e pedidos de recrutamento conforme o nível de acesso.
 - Configuração do vídeo de fundo por link HTTPS direto, disponível somente para administradores.
@@ -47,14 +48,16 @@ O painel não implementa fluxo de rascunhos, revisão/aprovação, agendamento d
 - **Interface:** HTML, CSS e JavaScript nativos, sem framework ou etapa de compilação.
 - **Hospedagem e API:** Vercel, com funções serverless na pasta `api/`.
 - **Banco de dados:** PostgreSQL hospedado no Neon.
-- **Imagens:** Vercel Blob. O vídeo de fundo é configurado por um link público externo.
-- **Dependências de servidor:** `@neondatabase/serverless`, `@vercel/blob` e `sanitize-html`.
+- **Imagens novas:** ImageKit. Arquivos antigos ainda podem apontar para o Vercel Blob durante a migração.
+- **Dependências de servidor:** `@neondatabase/serverless`, `@vercel/blob` (limpeza de arquivos antigos) e `sanitize-html`.
 
 ```mermaid
 flowchart LR
     Browser["Navegador<br>HTML, CSS e JavaScript"] --> Vercel["Vercel<br>páginas e funções API"]
     Vercel --> Neon["Neon<br>PostgreSQL"]
-    Vercel --> Blob["Vercel Blob<br>imagens"]
+    Vercel --> ImageKit["ImageKit<br>autorização e gestão de arquivos"]
+    Browser --> ImageKit
+    Vercel --> Blob["Vercel Blob<br>arquivos antigos"]
     Browser -. "vídeo por link HTTPS" .-> Video["Hospedagem externa de vídeo"]
 ```
 
@@ -93,7 +96,7 @@ flowchart LR
 npm install
 ```
 
-Crie um arquivo `.env.local` na raiz com as variáveis descritas em [Configuração e publicação](#configuração-e-publicação), configure o banco e o Blob, e então inicie o ambiente local da Vercel:
+Crie um arquivo `.env.local` na raiz com as variáveis descritas em [Configuração e publicação](#configuração-e-publicação), configure o banco e o ImageKit, e então inicie o ambiente local da Vercel:
 
 ```bash
 npx vercel dev
@@ -103,20 +106,25 @@ O comando pode solicitar que você entre na Vercel e vincule o projeto. O arquiv
 
 ## Configuração e publicação
 
-1. Importe o repositório na Vercel e conecte um banco PostgreSQL do Neon e um armazenamento Vercel Blob.
-2. No console SQL do banco, execute [`schema.sql`](schema.sql). O arquivo cria ou atualiza as tabelas utilizadas pela aplicação.
+1. Importe o repositório na Vercel e conecte um banco PostgreSQL do Neon e uma conta ImageKit.
+2. No console SQL do banco, execute [`schema.sql`](schema.sql). Em instalações existentes, execute novamente para criar a tabela de associação dos arquivos do ImageKit.
 3. Configure as variáveis de ambiente na Vercel para cada ambiente necessário:
 
    | Variável | Finalidade |
    | --- | --- |
    | `DATABASE_URL` | URL de conexão com o PostgreSQL do Neon. |
-   | `BLOB_READ_WRITE_TOKEN` | Token de leitura e gravação do Vercel Blob, usado no servidor. |
+   | `IMAGEKIT_PUBLIC_KEY` | Chave pública do ImageKit, retornada ao painel para o envio direto. |
+   | `IMAGEKIT_PRIVATE_KEY` | Chave privada do ImageKit, usada somente nas funções serverless. |
+   | `IMAGEKIT_URL_ENDPOINT` | Endpoint de entrega do ImageKit, por exemplo `https://ik.imagekit.io/seu_id`. |
+   | `BLOB_READ_WRITE_TOKEN` | Token Vercel Blob usado somente para tentar excluir arquivos antigos durante a migração. |
    | `AUTH_SECRET` | Segredo forte usado para assinar as sessões do painel. |
    | `ADMIN_USERNAME` | Login da conta inicial de administrador. `ADMIN_EMAIL` é aceito como compatibilidade. |
    | `ADMIN_PASSWORD` | Senha da conta inicial de administrador. |
    | `CRON_SECRET` | Segredo exigido pelo endpoint de limpeza automática. |
 
-4. Faça o deploy. A Vercel configura a rotina diária definida em `vercel.json`: às 03:00 UTC, ela remove novidades com mais de 30 dias e tenta apagar suas imagens do Blob.
+4. Faça o deploy. A Vercel configura a rotina diária definida em `vercel.json`: às 03:00 UTC, ela remove novidades com mais de 30 dias e tenta apagar suas imagens antigas do Blob ou novas do ImageKit.
+
+Não publique `IMAGEKIT_PRIVATE_KEY` nem a coloque no JavaScript do navegador. As URLs antigas do Vercel Blob continuam no banco até serem substituídas; como a store antiga está bloqueada, será preciso reenviar as imagens originais para recuperá-las.
 
 As sessões são assinadas com `AUTH_SECRET` e usam cookie `HttpOnly`, `Secure` e `SameSite=Strict`, com validade de 8 horas. As senhas de contas criadas no painel são armazenadas com scrypt. O endpoint de limpeza exige `CRON_SECRET` no cabeçalho `Authorization: Bearer`.
 
@@ -131,6 +139,7 @@ O `schema.sql` define:
 | `post_rate_limits` | Limite de criação de reportagens por conta. |
 | `carousel` | Imagens e destaques do carrossel. |
 | `site_settings` | Configurações do site, incluindo o vídeo de fundo. |
+| `media_assets` | Associa URLs do ImageKit aos IDs usados para excluir os arquivos. |
 | `alistamentos` | Pedidos enviados pelo formulário de recrutamento. |
 | `admin_users` | Logins, hashes de senha e papéis de acesso. |
 | `admin_profiles` | Nome público, descrição e avatar dos autores. |
@@ -162,7 +171,9 @@ O administrador inicial é definido por `ADMIN_USERNAME` (ou `ADMIN_EMAIL`) e `A
 | `GET, POST, DELETE /api/admin/carousel` | Autenticado; lista e adiciona imagens. A remoção é exclusiva do administrador. |
 | `GET, POST /api/admin/users` | Administrador; lista e cria contas do painel. |
 | `GET, PUT /api/admin/profile` | Autenticado; consulta ou atualiza o perfil do próprio usuário. |
-| `/api/admin/upload` | Emite tokens autenticados para upload de imagens; leitura e alteração do link do vídeo de fundo são exclusivas do administrador. |
+| `POST /api/admin/upload` | Gera autorização temporária para uploads autenticados de imagens ao ImageKit. |
+| `POST /api/admin/media` | Confirma no ImageKit e registra a URL e o ID do arquivo para permitir exclusões. |
+| `GET, PUT /api/admin/upload` | Leitura e alteração do link do vídeo de fundo, exclusivas do administrador. |
 | `POST /api/applications` | Público; envia um pedido de recrutamento. `GET` e `DELETE` são exclusivos do administrador. |
 
 ## Limites de conteúdo e uploads
@@ -171,6 +182,7 @@ O administrador inicial é definido por `ADMIN_USERNAME` (ou `ADMIN_EMAIL`) e `A
 - O conteúdo formatado é sanitizado antes de ser salvo.
 - Imagens de capa de reportagem: JPG, PNG ou WebP, até 10 MiB. Imagens grandes são reduzidas no navegador.
 - Imagens de perfil e conteúdo: até 5 MiB. O carrossel também aceita GIF.
+- O plano ImageKit Free inclui 20 GB de tráfego e 3 GB de armazenamento por mês; esses limites são compartilhados por todos os arquivos do site.
 - Vídeos de fundo: link HTTPS público e direto para um arquivo de vídeo, configurável apenas por administradores. O site não faz upload nem hospeda esses vídeos.
 - Cada conta pode criar até 10 reportagens por hora.
 - Novidades: título de até 240 caracteres e texto de até 2.000 caracteres.

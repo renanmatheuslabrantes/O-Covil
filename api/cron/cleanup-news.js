@@ -1,5 +1,5 @@
-import { del } from "@vercel/blob";
 import { sql } from "../_lib/db.js";
+import { deleteMediaUrl, isManagedMediaUrl } from "../_lib/media.js";
 
 export default async function handler(req, res) {
   if (req.method !== "GET") {
@@ -17,8 +17,8 @@ export default async function handler(req, res) {
       where criado_em <= now() - interval '30 days'
       returning capa_url
     `;
-    const imageUrls = [...new Set(expiredNews.map((item) => item.capa_url).filter(isPublicBlobUrl))];
-    const imageResults = await Promise.allSettled(imageUrls.map((url) => del(url)));
+    const imageUrls = [...new Set(expiredNews.map((item) => item.capa_url).filter(isManagedMediaUrl))];
+    const imageResults = await Promise.allSettled(imageUrls.map((url) => deleteMediaUrl(url)));
     const failedImages = imageResults.filter((result) => result.status === "rejected");
 
     if (failedImages.length > 0) {
@@ -33,14 +33,5 @@ export default async function handler(req, res) {
   } catch (error) {
     console.error("Falha ao limpar notícias expiradas:", error);
     return res.status(500).json({ error: "Não foi possível limpar notícias expiradas." });
-  }
-}
-
-function isPublicBlobUrl(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && url.hostname.endsWith(".public.blob.vercel-storage.com");
-  } catch {
-    return false;
   }
 }
