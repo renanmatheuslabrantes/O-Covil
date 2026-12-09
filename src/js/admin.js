@@ -58,7 +58,7 @@ const accountRole = document.getElementById("account-role");
 const accountAdminOption = document.getElementById("account-admin-option");
 const heroVideoPanel = document.getElementById("hero-video-panel");
 const heroVideoForm = document.getElementById("hero-video-form");
-const heroVideoFile = document.getElementById("hero-video-file");
+const heroVideoUrl = document.getElementById("hero-video-url");
 const heroVideoPreview = document.getElementById("hero-video-preview");
 let currentSession = null;
 let currentProfile = null;
@@ -72,25 +72,21 @@ postEditorToolbar.addEventListener("mousedown", (event) => {
 
 heroVideoForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const file = heroVideoFile.files[0];
-  if (!validateVideo(file)) return;
-  setFormBusy(heroVideoForm, true, "Enviando vídeo...");
+  const videoUrl = heroVideoUrl.value.trim();
+  if (!validateVideoUrl(videoUrl)) return;
+  setFormBusy(heroVideoForm, true, "Salvando link...");
 
   try {
-    const upload = await uploadFile(file, "hero", ({ percentage }) => {
-      setFormBusy(heroVideoForm, true, `Enviando vídeo... ${Math.round(percentage)}%`);
-    });
     const setting = await request("/api/admin/upload", {
       method: "PUT",
-      body: JSON.stringify({ videoUrl: upload.url })
+      body: JSON.stringify({ videoUrl })
     });
     renderHeroVideoPreview(setting.videoUrl);
-    heroVideoForm.reset();
-    showMessage("Vídeo de fundo atualizado.");
+    showMessage("Link do vídeo de fundo atualizado.");
   } catch (error) {
-    showMessage(error.message || "Não foi possível atualizar o vídeo de fundo.", true);
+    showMessage(error.message || "Não foi possível salvar o link do vídeo.", true);
   } finally {
-    setFormBusy(heroVideoForm, false, "Atualizar vídeo de fundo");
+    setFormBusy(heroVideoForm, false, "Salvar link do vídeo");
   }
 });
 
@@ -576,9 +572,14 @@ async function loadHeroVideo() {
 }
 
 function renderHeroVideoPreview(url) {
-  heroVideoPreview.src = url || "";
+  heroVideoUrl.value = url || "";
   heroVideoPreview.hidden = !url;
-  if (url) heroVideoPreview.load();
+  if (url) {
+    heroVideoPreview.src = url;
+  } else {
+    heroVideoPreview.removeAttribute("src");
+  }
+  heroVideoPreview.load();
 }
 
 function showAuthenticatedArea(authenticated, session = null) {
@@ -985,18 +986,17 @@ function validateImage(file, {
   return true;
 }
 
-function validateVideo(file) {
-  const acceptedTypes = { mp4: "video/mp4", webm: "video/webm" };
-  const extension = file?.name.split(".").pop().toLowerCase();
-  if (!file || acceptedTypes[extension] !== file.type) {
-    showMessage("Selecione um vídeo MP4 ou WebM válido.", true);
+function validateVideoUrl(value) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    showMessage("Informe um link HTTPS direto e público para o vídeo.", true);
     return false;
   }
-  if (file.size > 100 * 1024 * 1024) {
-    showMessage("O vídeo deve ter no máximo 100 MB.", true);
-    return false;
-  }
-  return true;
+  if (url.protocol === "https:" && !url.username && !url.password) return true;
+  showMessage("Informe um link HTTPS direto e público para o vídeo.", true);
+  return false;
 }
 
 function setFormBusy(form, busy, text) {

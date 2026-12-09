@@ -1,119 +1,184 @@
-<!-- Banner ou Logo -->
+# O Covil
+
+Portal da comunidade O Covil, com notícias sobre New World, páginas informativas e um painel administrativo para gerenciar publicações, conteúdo visual, contas e pedidos de recrutamento.
+
 <p align="center">
-  <img src="https://i.pinimg.com/1200x/ed/75/eb/ed75ebb5bbb5bb7350e5d52568e6916a.jpg">
+  <img src="images/readme-home.png" alt="Página inicial do O Covil" width="49%">
+  <img src="images/readme-login.png" alt="Tela de login do painel do O Covil" width="49%">
 </p>
 
-# 🐺 O-Covil
+## Conteúdo
 
-Bem-vindo ao **O-Covil**, um site criado para representar e apoiar a guilda no Discord.  
-Aqui você encontrará informações, links importantes e um espaço que reflete a identidade da comunidade.
+- [Funcionalidades](#funcionalidades)
+- [Tecnologias e arquitetura](#tecnologias-e-arquitetura)
+- [Estrutura do projeto](#estrutura-do-projeto)
+- [Executar localmente](#executar-localmente)
+- [Configuração e publicação](#configuração-e-publicação)
+- [Painel e permissões](#painel-e-permissões)
+- [API](#api)
+- [Limites de conteúdo e uploads](#limites-de-conteúdo-e-uploads)
+- [Verificações](#verificações)
 
----
+## Funcionalidades
 
-## 📖 Índice
+### Site público
 
-- [Sobre](#-sobre)  
-- [Funcionalidades](#-funcionalidades)  
-- [Tecnologias](#-tecnologias)  
-- [Instalação](#-instalação)  
-- [Como usar](#-como-usar)  
-- [Contribuição](#-contribuição)  
-- [Licença](#-licença)
+- Página inicial responsiva com destaques, vídeo de fundo configurável e seções da comunidade.
+- Novidades e publicações exibidas em páginas de até 12 itens. As novidades são removidas após 30 dias; reportagens permanecem até serem excluídas por um administrador.
+- Páginas de reportagens com imagem, resumo, perfil do autor, contador de visualizações e metadados Open Graph.
+- Compartilhamento da reportagem pelo recurso nativo do dispositivo ou pela cópia do link; a opção de compartilhar no Discord fica no final da reportagem.
+- Formulário público de recrutamento, com pedidos disponíveis no painel do administrador.
+- Páginas informativas sobre iniciantes, raids, Twitch e recursos de New World.
+- Tema sazonal de Natal entre 8 de dezembro e 1º de janeiro, calculado no fuso `America/Sao_Paulo` e respeitando a preferência por movimento reduzido.
 
----
+### Painel administrativo
 
-## 📌 Sobre
+- Autenticação com contas de administrador e jornalista.
+- Dashboard com publicações, visualizações, média de acessos e publicações por mês; o administrador também vê o ranking dos jornalistas.
+- Editor de reportagens com conteúdo formatado, imagem de capa e imagens no corpo do texto.
+- Edição de reportagens pelo autor ou por um administrador; somente administradores podem excluí-las.
+- Gerenciamento de novidades, carrossel, perfis, contas e pedidos de recrutamento conforme o nível de acesso.
+- Configuração do vídeo de fundo por link HTTPS direto, disponível somente para administradores.
 
-O **O-Covil** foi desenvolvido como um site estático para centralizar as principais informações da guilda.  
-A proposta é ter um espaço digital que sirva como referência para membros atuais e futuros.
+O painel não implementa fluxo de rascunhos, revisão/aprovação, agendamento de publicações, categorias ou tags.
 
----
+## Tecnologias e arquitetura
 
-## ⚡ Funcionalidades
+- **Interface:** HTML, CSS e JavaScript nativos, sem framework ou etapa de compilação.
+- **Hospedagem e API:** Vercel, com funções serverless na pasta `api/`.
+- **Banco de dados:** PostgreSQL hospedado no Neon.
+- **Imagens:** Vercel Blob. O vídeo de fundo é configurado por um link público externo.
+- **Dependências de servidor:** `@neondatabase/serverless`, `@vercel/blob` e `sanitize-html`.
 
-- Página inicial com identidade da guilda  
-- Links para redes externas (ex.: Twitch, Discord, etc.)  
-- Layout responsivo para diferentes telas  
-- Estrutura simples, fácil de atualizar  
-
----
-
-## 🛠️ Tecnologias
-
-O projeto foi construído com:
-
-- **HTML5**  
-- **CSS3**  
-- **JavaScript (puro)**  
-- **Vercel Functions** para a API
-- **Neon Postgres** para os dados
-- **Vercel Blob** para as imagens
-
----
-
-## 🚀 Instalação
-
-Para rodar localmente:
-
-```bash
-# Clone o repositório
-git clone https://github.com/renanmatheuslabrantes/O-Covil.git
-
-# Acesse a pasta do projeto
-cd O-Covil
+```mermaid
+flowchart LR
+    Browser["Navegador<br>HTML, CSS e JavaScript"] --> Vercel["Vercel<br>páginas e funções API"]
+    Vercel --> Neon["Neon<br>PostgreSQL"]
+    Vercel --> Blob["Vercel Blob<br>imagens"]
+    Browser -. "vídeo por link HTTPS" .-> Video["Hospedagem externa de vídeo"]
 ```
 
-### Configurar a Vercel
-
-1. Importe o repositório no [Vercel](https://vercel.com/).
-2. Adicione uma integração Neon e execute o conteúdo de `schema.sql` no banco.
-3. Adicione uma integração Vercel Blob.
-4. Cadastre estas variáveis de ambiente no projeto:
-
-  - `DATABASE_URL`: conexão do Neon.
-  - `BLOB_READ_WRITE_TOKEN`: token criado pelo Vercel Blob.
-  - `AUTH_SECRET`: uma chave aleatória longa para assinar a sessão.
-  - `CRON_SECRET`: uma chave aleatória longa para proteger a limpeza automática de notícias.
-  - `ADMIN_USERNAME`: login do administrador (ou `ADMIN_EMAIL` para compatibilidade com configurações existentes).
-  - `ADMIN_PASSWORD`: senha do administrador.
-
-Não coloque essas variáveis diretamente no código. A API usa `AUTH_SECRET` para proteger o cookie da sessão e exige autenticação para alterar notícias, carrossel e imagens.
-
-As notícias deixam de aparecer após 30 dias e são removidas diariamente junto com as respectivas imagens no Blob. A rotina usa `CRON_SECRET`, que deve estar configurada em Production na Vercel.
-
-### Posts com imagem
-
-O site continua em HTML e JavaScript puro. O formulário de posts fica em `admin.html`, com edição de texto formatado e títulos de até 240 caracteres; as funções estão em `api/admin/posts.js` (criação e gerenciamento), `api/admin/upload.js` (token de upload) e `api/posts.js` (leitura pública). Notícias também aceitam títulos de até 240 caracteres. Cada card abre uma página de detalhe própria em `/p/post/?id=...`. O navegador envia a imagem diretamente ao Vercel Blob com um token temporário, e o Postgres guarda a URL e o conteúdo sanitizado.
-
-Estrutura relacionada:
+## Estrutura do projeto
 
 ```text
-admin.html
-schema.sql
-api/
-  _lib/db.js
-  admin/
-    posts.js
-    upload.js
-  posts.js
-src/
-  js/
-    admin.js
-    content.js
+.
+├── index.html                 # Página inicial
+├── admin.html                 # Painel administrativo
+├── iniciantes.html            # Página para novos membros
+├── nwdb.html                  # Conteúdo sobre o NWDB
+├── twitch-cards.html          # Canais da Twitch
+├── p/                         # Reportagens e páginas públicas
+├── api/
+│   ├── admin/                 # Sessão, contas, posts, uploads e conteúdo
+│   ├── cron/                  # Rotinas agendadas da Vercel
+│   ├── _lib/                  # Banco, autenticação e processamento de posts
+│   ├── applications.js        # Pedidos de recrutamento
+│   ├── content.js             # Novidades, carrossel e vídeo público
+│   └── posts.js               # Feed e páginas de reportagens
+├── src/
+│   ├── css/style.css          # Estilos do site e do painel
+│   ├── js/                    # Lógica do site e do painel
+│   └── injectables/articles/  # Conteúdo incorporado nas páginas
+├── images/                    # Imagens locais do projeto
+├── schema.sql                 # Estrutura do banco de dados
+├── vercel.json                # Rewrite de reportagens e agendamento
+└── package.json               # Dependências e comando de verificação
 ```
 
-1. No painel Vercel, abra **Storage** e crie um Blob Store público conectado a este projeto. Habilite o ambiente Production e confirme a variável `BLOB_READ_WRITE_TOKEN`.
-2. Em **Storage**, crie ou conecte o Postgres/Neon ao projeto e confirme `DATABASE_URL` no ambiente Production.
-3. Em **Settings → Environment Variables**, configure `AUTH_SECRET`, `ADMIN_USERNAME` e `ADMIN_PASSWORD` em Production. Não compartilhe esses valores nem os coloque no frontend.
-4. No console SQL do banco conectado, execute `schema.sql` para criar as tabelas e atualizar as colunas existentes, incluindo `site_settings` para o vídeo de fundo e o limite de 240 caracteres para títulos. Execute-o novamente após atualizações de schema; as instruções são seguras para reaplicação.
-5. Faça um novo deploy depois de salvar as variáveis. A biblioteca de upload no navegador é carregada da versão `@vercel/blob@2.8.0` via esm.sh; o token de leitura/escrita continua exclusivamente no servidor.
+## Executar localmente
 
-Depois de aplicar `schema.sql` e publicar, administradores podem trocar o vídeo de fundo em `/admin.html`; arquivos MP4 e WebM de até 100 MiB são enviados diretamente ao Blob com upload multipart. A URL ativa fica em `site_settings` e é lida por `api/content.js`; `api/admin/upload.js` atende a configuração do vídeo apenas para administradores e remove o arquivo anterior do Blob após salvar a nova URL.
+É necessário ter Node.js e npm instalados. Na raiz do projeto:
 
-Uploads de imagem aceitam JPG, JPEG, PNG e WebP até 5 MiB. O vídeo de fundo aceita MP4 e WebM até 100 MiB, apenas para administradores, usando upload multipart do Vercel Blob. A função autenticada restringe tipos, tamanho, extensão e nome aleatório antes de emitir token; a API de posts valida os campos e aceita apenas URLs públicas do Blob sob o caminho `posts/`. A rota POST limita cada sessão administrativa a 10 posts por hora usando Postgres.
+```bash
+npm install
+```
 
-### Painel de conteúdo
+Crie um arquivo `.env.local` na raiz com as variáveis descritas em [Configuração e publicação](#configuração-e-publicação), configure o banco e o Blob, e então inicie o ambiente local da Vercel:
 
-Acesse `/admin.html` no domínio da Vercel para publicar notícias e gerenciar as fotos do carrossel. No editor de posts, o botão **Imagem** envia JPG, PNG ou WebP ao Blob e insere a imagem no ponto selecionado do conteúdo; imagens incorporadas são exibidas na matéria e removidas do Blob quando o post é apagado. Os links das matérias usam o título convertido em slug e o ID, por exemplo `/p/post/atualizacao-do-covil-42`; os endereços antigos com `?id=` continuam funcionando. As URLs com slug são servidas por `api/posts` com metadados Open Graph de título, resumo e imagem de capa no HTML inicial, para criar prévias ao compartilhar em mensageiros que leem Open Graph. A página inicial mostra até 12 novidades em uma grade por página; os controles laterais trocam de página com uma transição e carregam as mais antigas quando necessário. As visualizações de cada publicação aparecem no painel de administradores e jornalistas e na página da publicação. O formulário público de alistamento grava na tabela `alistamentos`; os pedidos aparecem na seção **Recrutamento**, visível somente para administradores, que podem excluir individualmente pedidos já visualizados.
+```bash
+npx vercel dev
+```
 
-Cada administrador ou jornalista pode editar o próprio nome público, descrição e foto. Posts novos recebem a assinatura do autor na página da matéria. O administrador inicial cria as contas; jornalistas podem publicar posts e adicionar fotos ao carrossel, mas não remover conteúdo nem gerenciar contas. As senhas são armazenadas com scrypt na tabela `admin_users`, e os perfis ficam em `admin_profiles`.
+O comando pode solicitar que você entre na Vercel e vincule o projeto. O arquivo `.env.local` é ignorado pelo Git; mantenha credenciais fora do código e nunca as publique.
+
+## Configuração e publicação
+
+1. Importe o repositório na Vercel e conecte um banco PostgreSQL do Neon e um armazenamento Vercel Blob.
+2. No console SQL do banco, execute [`schema.sql`](schema.sql). O arquivo cria ou atualiza as tabelas utilizadas pela aplicação.
+3. Configure as variáveis de ambiente na Vercel para cada ambiente necessário:
+
+   | Variável | Finalidade |
+   | --- | --- |
+   | `DATABASE_URL` | URL de conexão com o PostgreSQL do Neon. |
+   | `BLOB_READ_WRITE_TOKEN` | Token de leitura e gravação do Vercel Blob, usado no servidor. |
+   | `AUTH_SECRET` | Segredo forte usado para assinar as sessões do painel. |
+   | `ADMIN_USERNAME` | Login da conta inicial de administrador. `ADMIN_EMAIL` é aceito como compatibilidade. |
+   | `ADMIN_PASSWORD` | Senha da conta inicial de administrador. |
+   | `CRON_SECRET` | Segredo exigido pelo endpoint de limpeza automática. |
+
+4. Faça o deploy. A Vercel configura a rotina diária definida em `vercel.json`: às 03:00 UTC, ela remove novidades com mais de 30 dias e tenta apagar suas imagens do Blob.
+
+As sessões são assinadas com `AUTH_SECRET` e usam cookie `HttpOnly`, `Secure` e `SameSite=Strict`, com validade de 8 horas. As senhas de contas criadas no painel são armazenadas com scrypt. O endpoint de limpeza exige `CRON_SECRET` no cabeçalho `Authorization: Bearer`.
+
+### Banco de dados
+
+O `schema.sql` define:
+
+| Tabela | Uso |
+| --- | --- |
+| `news` | Novidades da página inicial, com expiração após 30 dias. |
+| `posts` | Reportagens, autoria e contador de visualizações. |
+| `post_rate_limits` | Limite de criação de reportagens por conta. |
+| `carousel` | Imagens e destaques do carrossel. |
+| `site_settings` | Configurações do site, incluindo o vídeo de fundo. |
+| `alistamentos` | Pedidos enviados pelo formulário de recrutamento. |
+| `admin_users` | Logins, hashes de senha e papéis de acesso. |
+| `admin_profiles` | Nome público, descrição e avatar dos autores. |
+
+## Painel e permissões
+
+As permissões são verificadas nas funções da API, além de controlar o que aparece na interface.
+
+| Perfil | Acesso |
+| --- | --- |
+| **Administrador** | Gerencia reportagens e novidades, contas, pedidos de recrutamento, carrossel e vídeo de fundo. Pode editar ou excluir reportagens de qualquer autor. |
+| **Jornalista** | Cria reportagens, edita as próprias matérias, gerencia o próprio perfil e adiciona imagens ao carrossel. Não pode excluir reportagens ou imagens nem gerenciar contas. |
+
+O administrador inicial é definido por `ADMIN_USERNAME` (ou `ADMIN_EMAIL`) e `ADMIN_PASSWORD`. Ele pode criar contas de jornalistas; somente essa conta inicial pode criar outros administradores. O dashboard do jornalista mostra as métricas das próprias reportagens; o administrador também tem métricas gerais e ranking de jornalistas.
+
+## API
+
+| Endpoint | Acesso e finalidade |
+| --- | --- |
+| `GET /api/content` | Público; novidades, carrossel e vídeo de fundo. |
+| `GET /api/posts` | Público; reportagens recentes. |
+| `GET /api/posts?feed=1&offset=0` | Público; feed paginado com reportagens e novidades, até 12 itens por página. |
+| `GET /api/posts?id=<id>` | Público; carrega uma reportagem e incrementa seu contador de visualizações. |
+| `GET /p/post/<slug>-<id>` | Página de reportagem com URL canônica e metadados para compartilhamento; a Vercel reescreve a rota para `/api/posts`. |
+| `GET, POST /api/admin/session` | Consulta a sessão ou autentica uma conta do painel. |
+| `POST /api/admin/logout` | Encerra a sessão do painel. |
+| `GET, POST, PUT, DELETE /api/admin/posts` | Autenticado; lista, cria, edita ou exclui reportagens, respeitando o papel e a autoria. `?dashboard=1` retorna métricas. |
+| `GET, POST, DELETE /api/admin/news` | Administrador; gerencia novidades. |
+| `GET, POST, DELETE /api/admin/carousel` | Autenticado; lista e adiciona imagens. A remoção é exclusiva do administrador. |
+| `GET, POST /api/admin/users` | Administrador; lista e cria contas do painel. |
+| `GET, PUT /api/admin/profile` | Autenticado; consulta ou atualiza o perfil do próprio usuário. |
+| `/api/admin/upload` | Emite tokens autenticados para upload de imagens; leitura e alteração do link do vídeo de fundo são exclusivas do administrador. |
+| `POST /api/applications` | Público; envia um pedido de recrutamento. `GET` e `DELETE` são exclusivos do administrador. |
+
+## Limites de conteúdo e uploads
+
+- Título de reportagem: até 240 caracteres; resumo: até 280; conteúdo: até 10.000 caracteres.
+- O conteúdo formatado é sanitizado antes de ser salvo.
+- Imagens de capa de reportagem: JPG, PNG ou WebP, até 10 MiB. Imagens grandes são reduzidas no navegador.
+- Imagens de perfil e conteúdo: até 5 MiB. O carrossel também aceita GIF.
+- Vídeos de fundo: link HTTPS público e direto para um arquivo de vídeo, configurável apenas por administradores. O site não faz upload nem hospeda esses vídeos.
+- Cada conta pode criar até 10 reportagens por hora.
+- Novidades: título de até 240 caracteres e texto de até 2.000 caracteres.
+
+## Verificações
+
+```bash
+npm run check
+```
+
+Esse comando verifica a sintaxe dos arquivos JavaScript do projeto. Não há suíte automatizada de testes nem comando de build configurados.

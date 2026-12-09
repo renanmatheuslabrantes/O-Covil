@@ -22,7 +22,7 @@ export async function loadRemoteContent(newsContainer, carousel) {
       heroVideo.removeEventListener("error", fallbackToExistingVideo);
       heroVideo.removeAttribute("src");
       heroVideo.load();
-      console.error("O vídeo enviado não pôde ser reproduzido; usando a fonte padrão.");
+      console.error("O vídeo configurado não pôde ser reproduzido; usando a fonte padrão.");
     };
     heroVideo.addEventListener("error", fallbackToExistingVideo, { once: true });
     heroVideo.src = contentResult.heroVideoUrl;
